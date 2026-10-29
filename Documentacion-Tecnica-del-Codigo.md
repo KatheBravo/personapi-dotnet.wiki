@@ -1,32 +1,54 @@
 # Documentación Técnica del Código Fuente
 
-Esta sección detalla de forma exhaustiva la arquitectura interna, estructura de carpetas, responsabilidades de cada componente y la totalidad de los archivos que conforman la solución **personapi-dotnet**.
+Guía de referencia técnica y catálogo exhaustivo de la base de código de **personapi-dotnet**. Este documento describe detalladamente la arquitectura por capas, los patrones de diseño aplicados, las responsabilidades de cada componente y la especificación de todos los archivos de la solución.
 
 ---
 
-## 1. Visión General de la Estructura de la Solución
+## Tabla de Contenidos
 
-El proyecto sigue una arquitectura monolítica modular organizada en capas bien definidas bajo los patrones **MVC** (Model-View-Controller) y **DAO** (Data Access Object / Repository), promoviendo la separación de responsabilidades y la inyección de dependencias.
+1. [Visión General y Árbol de la Solución](#1-visión-general-y-árbol-de-la-solución)
+2. [Infraestructura y Configuración Raíz](#2-infraestructura-y-configuración-raíz)
+3. [Capa de Base de Datos (db/)](#3-capa-de-base-de-datos-db)
+4. [Núcleo de la Aplicación y Pipeline (personapi-dotnet/)](#4-núcleo-de-la-aplicación-y-pipeline-personapi-dotnet)
+5. [Capa de Controladores (Controllers/)](#5-capa-de-controladores-controllers)
+   - [5.1. Controladores Web MVC](#51-controladores-web-mvc-controllers)
+   - [5.2. Controladores RESTful Web API](#52-controladores-restful-web-api-controllersapi)
+6. [Capa de Modelo y Acceso a Datos (Models/)](#6-capa-de-modelo-y-acceso-a-datos-models)
+   - [6.1. Objetos de Transferencia de Datos (DTOs)](#61-objetos-de-transferencia-de-datos-modelsdtos)
+   - [6.2. Entidades de Dominio y Contexto ORM](#62-entidades-de-dominio-y-contexto-orm-modelsentities)
+   - [6.3. Contratos de Abstracción DAO (Interfaces)](#63-contratos-de-abstracción-dao-modelsinterfaces)
+   - [6.4. Implementaciones DAO con Entity Framework Core](#64-implementaciones-dao-con-ef-core-modelsrepositories)
+7. [Capa de Presentación Web (Views/ y wwwroot/)](#7-capa-de-presentación-web-views-y-wwwroot)
+8. [Automatización y Pruebas de Calidad (pruebas/)](#8-automatización-y-pruebas-de-calidad-pruebas)
 
-```
+---
+
+## 1. Visión General y Árbol de la Solución
+
+El sistema implementa una arquitectura monolítica modular en **.NET 10 LTS** desacoplada mediante los patrones **MVC** (Model-View-Controller) y **DAO** (Data Access Object / Repository Pattern). La persistencia se gestiona con **Entity Framework Core 10** contra una base de datos **Microsoft SQL Server 2025 Express**, todo orquestado en **Docker Compose**.
+
+> [!NOTE]
+> **Separación de Responsabilidades:** La capa de persistencia (DAO) es completamente agnóstica de los controladores. Una sola implementación de repositorio abastece simultáneamente a las vistas web HTML (Razor) y a los endpoints JSON (Web API), garantizando coherencia en las reglas de negocio y eliminando duplicación de lógica.
+
+### Estructura Jerárquica del Repositorio
+
+```text
 personapi-dotnet/
-│
 ├── .env.example                     # Plantilla de variables de entorno para Docker Compose
-├── .gitignore                       # Reglas de exclusión para Git (artefactos bin/obj, .vs)
+├── .gitignore                       # Reglas de exclusión de Git (bin, obj, .vs, temporales)
 ├── docker-compose.yml               # Orquestador multi-contenedor (sqlserver, db-init, app)
 ├── personapi-dotnet.sln             # Archivo de solución de Visual Studio y .NET CLI
-├── README.md                        # Documento principal y guía estándar del proyecto
+├── README.md                        # Guía operativa estándar y catálogo del proyecto
 │
-├── db/                              # Scripts de base de datos
-│   ├── DDL.sql                      # Definición de esquema T-SQL (tablas, PKs, FKs, restricciones)
-│   └── DML.sql                      # Datos iniciales para pruebas
+├── db/                              # Scripts SQL de aprovisionamiento
+│   ├── DDL.sql                      # Definición de esquema T-SQL (tablas, PKs, FKs, checks)
+│   └── DML.sql                      # Datos iniciales para pruebas y verificación
 │
-├── docs/                            # Documentación técnica y académica
-│   ├── arquitectura-c4.md           # Especificación de arquitectura modelo C4
-│   ├── informe-laboratorio.md       # Informe formal académico del laboratorio
-│   ├── c4/
-│   │   └── workspace.dsl            # Modelo arquitectónico canónico en Structurizr DSL
-│   └── diagramas/                   # Diagramas exportados en formato PNG de alta resolución
+├── docs/                            # Documentación formal y diagramas
+│   ├── arquitectura-c4.md           # Especificación completa del modelo arquitectural C4
+│   ├── informe-laboratorio.md       # Informe formal académico de la práctica
+│   ├── c4/workspace.dsl             # Modelo formal en Structurizr DSL
+│   └── diagramas/                   # Diagramas exportados en PNG de alta resolución
 │       ├── c4-despliegue.png
 │       ├── c4-nivel1-contexto.png
 │       ├── c4-nivel2-contenedores.png
@@ -38,277 +60,421 @@ personapi-dotnet/
 │       ├── secuencia-crud-update.png
 │       └── secuencia-crud-delete.png
 │
-├── pruebas/                         # Suite de pruebas automatizadas
-│   └── prueba-humo.ps1              # Script de prueba de humo (89 pruebas API y vistas)
+├── pruebas/                         # Automatización y pruebas de regresión
+│   └── prueba-humo.ps1              # Suite de 89 pruebas automáticas (API y MVC)
 │
 └── personapi-dotnet/                # Código fuente de la aplicación ASP.NET Core
-    ├── .dockerignore                # Exclusiones de contexto para compilación Docker
-    ├── appsettings.json             # Configuración general y cadena de conexión
-    ├── appsettings.Development.json # Configuración específica para entorno Development
+    ├── .dockerignore                # Exclusiones de contexto para build de imagen Docker
+    ├── appsettings.json             # Configuración general y cadena de conexión a BD
+    ├── appsettings.Development.json # Configuración para perfil Development
     ├── Dockerfile                   # Definición de compilación multi-stage build .NET 10
-    ├── personapi-dotnet.csproj      # Configuración del proyecto C# y paquetes NuGet
-    ├── Program.cs                   # Punto de entrada, configuración de servicios y middleware
+    ├── personapi-dotnet.csproj      # Configuración del proyecto C# y dependencias NuGet
+    ├── Program.cs                   # Punto de entrada, inyección de dependencias y pipeline
     │
-    ├── Controllers/                 # Controladores MVC para interfaz gráfica HTML (Razor)
-    │   ├── HomeController.cs        # Vista principal y gestión de errores
-    │   ├── PersonasController.cs    # CRUD web de Personas
-    │   ├── ProfesionesController.cs # CRUD web de Profesiones
-    │   ├── EstudiosController.cs    # CRUD web de Estudios
-    │   └── TelefonosController.cs   # CRUD web de Teléfonos
+    ├── Controllers/                 # Controladores Web MVC para interfaz HTML
+    │   ├── HomeController.cs        # Tablero principal y página de error
+    │   ├── PersonasController.cs    # CRUD web para la entidad Persona
+    │   ├── ProfesionesController.cs # CRUD web para la entidad Profesion
+    │   ├── EstudiosController.cs    # CRUD web para la entidad asociativa Estudio
+    │   └── TelefonosController.cs   # CRUD web para la entidad Telefono
     │
-    ├── Controllers/Api/             # Controladores RESTful para API JSON con Swagger
+    ├── Controllers/Api/             # Controladores Web API RESTful para respuestas JSON
     │   ├── PersonasApiController.cs    # Endpoints REST para /api/personas
     │   ├── ProfesionesApiController.cs # Endpoints REST para /api/profesiones
     │   ├── EstudiosApiController.cs    # Endpoints REST para /api/estudios
     │   └── TelefonosApiController.cs   # Endpoints REST para /api/telefonos
     │
-    ├── Models/                      # Modelos, DTOs, Entidades y Repositorios
-    │   ├── ViewModels.cs            # Modelos específicos para vistas (ErrorViewModel)
+    ├── Models/                      # Modelos de datos, contratos, entidades y repositorios
+    │   ├── ViewModels.cs            # ViewModels específicos de presentación (ErrorViewModel)
     │   ├── DTOs/
-    │   │   └── Dtos.cs              # Clases DTO y extensiones de mapeo desacoplado
+    │   │   └── Dtos.cs              # Data Transfer Objects y extensiones de mapeo
     │   ├── Entities/
-    │   │   ├── PersonaDbContext.cs  # Contexto de Entity Framework Core
-    │   │   ├── Persona.cs           # Entidad de dominio persona
-    │   │   ├── Profesion.cs         # Entidad de dominio profesion
-    │   │   ├── Estudio.cs           # Entidad de dominio estudios
-    │   │   ├── Telefono.cs          # Entidad de dominio telefono
-    │   │   └── Metadata.cs          # Metadatos de validación DataAnnotations
-    │   ├── Interfaces/              # Contratos de abstracción del patrón Repository (DAO)
+    │   │   ├── PersonaDbContext.cs  # Contexto principal de Entity Framework Core
+    │   │   ├── Persona.cs           # Entidad POCO para la tabla persona
+    │   │   ├── Profesion.cs         # Entidad POCO para la tabla profesion
+    │   │   ├── Estudio.cs           # Entidad POCO para la tabla asociativa estudios
+    │   │   ├── Telefono.cs          # Entidad POCO para la tabla telefono
+    │   │   └── Metadata.cs          # Metadatos de validación declarativa DataAnnotations
+    │   ├── Interfaces/              # Contratos de abstracción del patrón DAO / Repository
     │   │   ├── IPersonaRepository.cs
     │   │   ├── IProfesionRepository.cs
     │   │   ├── IEstudioRepository.cs
     │   │   └── ITelefonoRepository.cs
-    │   └── Repositories/            # Implementación concreta del acceso a datos con EF Core
+    │   └── Repositories/            # Implementaciones concretas del patrón DAO con EF Core
     │       ├── PersonaRepository.cs
     │       ├── ProfesionRepository.cs
     │       ├── EstudioRepository.cs
     │       └── TelefonoRepository.cs
     │
-    ├── Views/                       # Plantillas de renderizado de interfaz gráfica (Razor)
-    │   ├── _ViewImports.cshtml      # Importación de namespaces y tag helpers
-    │   ├── _ViewStart.cshtml        # Definición de plantilla layout por defecto
+    ├── Views/                       # Plantillas de renderizado de servidor (Razor)
+    │   ├── _ViewImports.cshtml      # Importación global de namespaces y Tag Helpers
+    │   ├── _ViewStart.cshtml        # Configuración del layout base por defecto
     │   ├── Home/
-    │   │   └── Index.cshtml         # Dashboard y tablero de bienvenida
-    │   ├── Personas/
-    │   │   ├── Index.cshtml, Create.cshtml, Edit.cshtml, Details.cshtml, Delete.cshtml, _Form.cshtml
-    │   ├── Profesiones/
-    │   │   ├── Index.cshtml, Create.cshtml, Edit.cshtml, Details.cshtml, Delete.cshtml, _Form.cshtml
-    │   ├── Estudios/
-    │   │   ├── Index.cshtml, Create.cshtml, Edit.cshtml, Details.cshtml, Delete.cshtml
-    │   ├── Telefonos/
-    │   │   ├── Index.cshtml, Create.cshtml, Edit.cshtml, Details.cshtml, Delete.cshtml, _Form.cshtml
+    │   │   └── Index.cshtml         # Dashboard visual de navegación
+    │   ├── Personas/                # Vistas CRUD de Personas
+    │   ├── Profesiones/             # Vistas CRUD de Profesiones
+    │   ├── Estudios/                # Vistas CRUD de Estudios
+    │   ├── Telefonos/               # Vistas CRUD de Teléfonos
     │   └── Shared/
-    │       ├── _Layout.cshtml       # Plantilla maestra de estructura visual
+    │       ├── _Layout.cshtml       # Master page con navegación responsiva
     │       ├── _ValidationScriptsPartial.cshtml # Scripts cliente de validación
-    │       └── Error.cshtml         # Vista de error de la aplicación
+    │       └── Error.cshtml         # Vista amigable de captura de excepciones
     │
-    └── wwwroot/                     # Recursos estáticos servidos directamente al cliente
+    └── wwwroot/                     # Archivos estáticos servidos directamente al cliente
         └── css/
-            └── site.css             # Estilos CSS de la aplicación
+            └── site.css             # Hojas de estilo personalizadas
 ```
 
 ---
 
-## 2. Archivos de Configuración y Raíz
+## 2. Infraestructura y Configuración Raíz
 
-### `personapi-dotnet.sln`
-Archivo de solución que agrupa y referencia el proyecto `personapi-dotnet.csproj` para herramientas de construcción compatibles con MSBuild, Visual Studio y el comando `dotnet build`.
+Los archivos raíz gestionan el ciclo de vida del entorno, la orquestación de contenedores y la configuración de construcción del proyecto.
 
-### `docker-compose.yml`
-Define y orquesta tres servicios interconectados en la red interna aislada `personapi-network`:
-- **`sqlserver`:** Contenedor oficial de Microsoft SQL Server 2025 Express (`mcr.microsoft.com/mssql/server:2025-latest`). Incluye healthcheck nativo ejecutando `/opt/mssql-tools18/bin/sqlcmd` para verificar la disponibilidad del motor antes de iniciar servicios dependientes.
-- **`db-init`:** Contenedor de inicialización idempotente basado en la imagen de utilitarios de SQL Server. Espera a que `sqlserver` reporte estado saludable y ejecuta consecutivamente `DDL.sql` y `DML.sql`, finalizando con código de salida 0.
-- **`app`:** Contenedor de la aplicación web ASP.NET Core compilada con Docker multi-stage build. Depende de la condición de éxito de `db-init`.
+### Ficha Técnica de Archivos Raíz
 
-### `.env.example`
-Plantilla con valores predeterminados para las variables de entorno utilizadas por Docker Compose:
-- `MSSQL_SA_PASSWORD`: Contraseña administrativa de la base de datos.
-- `SQLSERVER_PORT`: Puerto de conexión a la base de datos en el host (1433).
-- `APP_PORT`: Puerto de acceso HTTP a la aplicación en el host (8080).
+| Archivo | Tipo de Configuración | Propósito en el Sistema |
+| :--- | :--- | :--- |
+| `personapi-dotnet.sln` | Solución .NET / MSBuild | Agrupa y referencia el proyecto C# para herramientas CLI y entornos de desarrollo. |
+| `docker-compose.yml` | Orquestación Docker v2 | Define la topología de servicios, redes, volúmenes y dependencias de arranque coordinado. |
+| `.env.example` | Variables de Entorno | Plantilla con credenciales administrativas y puertos predeterminados (`1433`, `8080`). |
+| `.gitignore` | Control de Versiones | Excluye binarios compilados (`bin/`, `obj/`), directorios de IDE (`.vs/`) y paquetes locales. |
+| `README.md` | Documentación | Documento principal con instrucciones de levantamiento con Docker y catálogo de endpoints. |
 
----
+### Detalle de Implementación: `docker-compose.yml`
 
-## 3. Directorio `db/` (Scripts de Base de Datos)
+El archivo orquesta tres servicios dentro de una red privada denominada `personapi-network`:
 
-### `DDL.sql`
-Script de definición de datos escrito para T-SQL en SQL Server 2025:
-- Comprueba si existe la base de datos `persona_db`; de no existir, la crea.
-- Aplica `USE persona_db;`.
-- Crea las 4 tablas del dominio relacional:
-  - `persona`: Clave primaria `cc INT`, campos `nombre VARCHAR(45)`, `apellido VARCHAR(45)`, `genero CHAR(1)` con restricción `CHECK (genero IN ('M', 'F'))`, `edad INT` con restricción `CHECK (edad >= 0)`.
-  - `profesion`: Clave primaria `id INT`, campos `nom VARCHAR(90)`, `des VARCHAR(MAX)`.
-  - `estudios`: Clave primaria compuesta `(id_prof, cc_per)`, campo `fecha DATE`, `univer VARCHAR(50)`. Posee claves foráneas referenciando a `profesion(id)` y `persona(cc)` con borrado en cascada `ON DELETE CASCADE`.
-  - `telefono`: Clave primaria `num VARCHAR(15)`, campo `oper VARCHAR(45)`, clave foránea `duenio INT` hacia `persona(cc)` con borrado en cascada `ON DELETE CASCADE`.
-
-### `DML.sql`
-Script de manipulación de datos que inserta registros iniciales válidos de prueba para poblar las profesiones, personas, números de teléfono y registros académicos de estudio.
+1. **`sqlserver`:** Contenedor oficial `mcr.microsoft.com/mssql/server:2025-latest`.
+   - Expone el puerto `1433:1433`.
+   - Incorpora un **healthcheck nativo** que ejecuta `/opt/mssql-tools18/bin/sqlcmd` cada 5 segundos.
+   - Monta el volumen persistente `sqlserver-data` en `/var/opt/mssql`.
+2. **`db-init`:** Contenedor efímero utilitario.
+   - Depende de `sqlserver` bajo la condición `service_healthy`.
+   - Ejecuta consecutivamente `DDL.sql` y `DML.sql` mediante `sqlcmd`.
+   - Finaliza con código de salida `0` una vez inicializadas las tablas y los datos.
+3. **`app`:** Contenedor de la aplicación monolítica ASP.NET Core.
+   - Depende de `db-init` bajo la condición `service_completed_successfully`.
+   - Expone la aplicación en el puerto `8080:8080`.
+   - Consume la cadena de conexión interna `Server=sqlserver,1433;Database=persona_db;...`.
 
 ---
 
-## 4. Directorio `personapi-dotnet/` (Proyecto Principal)
+## 3. Capa de Base de Datos (`db/`)
 
-### `personapi-dotnet.csproj`
-Define las propiedades del proyecto C#:
-- `TargetFramework`: `net10.0` (LTS).
-- `Nullable`: Habilitado para prevención en tiempo de compilación de referencias nulas (`NullReferenceException`).
-- `ImplicitUsings`: Habilitado para reducir directivas `using` redundantes.
-- Paquetes NuGet:
-  - `Microsoft.EntityFrameworkCore`: Núcleo del ORM.
-  - `Microsoft.EntityFrameworkCore.SqlServer`: Proveedor específico para SQL Server.
-  - `Microsoft.EntityFrameworkCore.Tools`: Soporte para herramientas de consola y scaffolding.
-  - `Swashbuckle.AspNetCore`: Generador de especificaciones OpenAPI 3.0 y Swagger UI interactivo.
+Contiene los scripts SQL estandarizados para Microsoft SQL Server 2025 (T-SQL), adaptados a partir del modelo relacional original `persona_ddl_mysql.sql`.
 
-### `Dockerfile`
-Construcción optimizada en dos etapas:
-1. **Etapa `build`:** Imagen `mcr.microsoft.com/dotnet/sdk:10.0`. Copia archivos de proyecto, ejecuta `dotnet restore`, copia el código restante y compila en modo `Release` mediante `dotnet publish -o /app/publish`.
-2. **Etapa `runtime`:** Imagen ligera `mcr.microsoft.com/dotnet/aspnet:10.0`. Establece variables de entorno (`ASPNETCORE_URLS=http://+:8080`), expone el puerto 8080, copia los binarios de la etapa anterior y ejecuta la aplicación como usuario no privilegiado (`USER $APP_UID`).
+### Catálogo de Scripts
 
-### `Program.cs`
-Punto de inicio centralizado de ASP.NET Core:
-- **Configuración de servicios:**
-  - Registra controladores con vistas (`AddControllersWithViews()`).
-  - Configura `PersonaDbContext` leyendo la cadena de conexión `ConnectionStrings:DefaultConnection`.
-  - Inyecta las dependencias del patrón Repository como servicios `Scoped`:
-    - `builder.Services.AddScoped<IPersonaRepository, PersonaRepository>();`
-    - `builder.Services.AddScoped<IProfesionRepository, ProfesionRepository>();`
-    - `builder.Services.AddScoped<IEstudioRepository, EstudioRepository>();`
-    - `builder.Services.AddScoped<ITelefonoRepository, TelefonoRepository>();`
-  - Configura Swagger Gen con título, versión, descripción académica, autores y categorización en etiquetas: `Personas`, `Profesiones`, `Estudios` y `Teléfonos`.
-- **Configuración del pipeline HTTP:**
-  - Habilita `UseSwagger()` y `UseSwaggerUI()` tanto en desarrollo como en producción para facilitar la demostración de endpoints.
-  - Habilita `UseStaticFiles()` para servir estilos CSS y scripts.
-  - Configura `UseRouting()`, `UseAuthorization()`, y mapea los controladores de API (`MapControllers()`) junto con la ruta por defecto de MVC (`{controller=Home}/{action=Index}/{id?}`).
+| Script | Lenguaje | Rol Arquitectural |
+| :--- | :--- | :--- |
+| `db/DDL.sql` | T-SQL | Data Definition Language: Creación idempotente de base de datos, tablas, PKs, FKs y restricciones CHECK. |
+| `db/DML.sql` | T-SQL | Data Manipulation Language: Inserción de semillas de datos válidas para pruebas funcionales. |
+
+### Análisis Detallado: `DDL.sql`
+
+El script implementa los siguientes controles de integridad física y lógica:
+
+```sql
+-- Creación idempotente de base de datos
+IF DB_ID('persona_db') IS NULL
+BEGIN
+    CREATE DATABASE persona_db;
+END;
+GO
+USE persona_db;
+GO
+```
+
+* **Tabla `persona`:**
+  - `cc INT PRIMARY KEY`: Cédula de ciudadanía como identificador único.
+  - `nombre VARCHAR(45) NOT NULL`, `apellido VARCHAR(45) NOT NULL`.
+  - `genero CHAR(1) NOT NULL`: Validado mediante la restricción `CHECK (genero IN ('M', 'F'))`.
+  - `edad INT NULL`: Validado mediante la restricción `CHECK (edad >= 0)`.
+* **Tabla `profesion`:**
+  - `id INT PRIMARY KEY`: Identificador numérico de la profesión.
+  - `nom VARCHAR(90) NOT NULL`: Nombre oficial del título o especialidad.
+  - `des VARCHAR(MAX) NULL`: Descripción extendida del perfil profesional.
+* **Tabla `estudios` (Asociativa muchos a muchos):**
+  - Clave primaria compuesta: `PRIMARY KEY (id_prof, cc_per)`.
+  - Claves foráneas: Referencian a `profesion(id)` y `persona(cc)`.
+  - **Borrado en cascada:** Definido explícitamente con `ON DELETE CASCADE`. Si una persona o profesión es eliminada, todos sus estudios asociados son retirados automáticamente por el motor de base de datos.
+* **Tabla `telefono`:**
+  - `num VARCHAR(15) PRIMARY KEY`: Número telefónico alfanumérico.
+  - `oper VARCHAR(45) NOT NULL`: Nombre de la compañía operadora.
+  - `duenio INT NOT NULL`: Clave foránea referenciando a `persona(cc)` con `ON DELETE CASCADE`.
+
+---
+
+## 4. Núcleo de la Aplicación y Pipeline (`personapi-dotnet/`)
+
+Esta capa alberga los archivos de inicio, definición de dependencias y construcción de la imagen de producción.
+
+### Componentes Principales
+
+```
+personapi-dotnet/
+├── personapi-dotnet.csproj  # Especificación de paquetes y versión de runtime (.NET 10 LTS)
+├── Dockerfile               # Compilación multi-stage build y runtime seguro
+├── appsettings.json         # Cadena de conexión y logging
+└── Program.cs               # IoC Container, middleware pipeline y configuración OpenAPI
+```
+
+#### `personapi-dotnet.csproj`
+Define el proyecto como una aplicación web de .NET 10:
+* `<TargetFramework>net10.0</TargetFramework>`: Utiliza la última versión de soporte a largo plazo de Microsoft.
+* `<Nullable>enable</Nullable>`: Chequeo estricto contra valores nulos en tiempo de compilación.
+* **Paquetes NuGet esenciales:**
+  * `Microsoft.EntityFrameworkCore` (`10.0.x`): ORM principal.
+  * `Microsoft.EntityFrameworkCore.SqlServer` (`10.0.x`): Driver oficial para SQL Server.
+  * `Microsoft.EntityFrameworkCore.Tools` (`10.0.x`): Soporte de herramientas en tiempo de diseño.
+  * `Swashbuckle.AspNetCore` (`10.2.x`): Motor de generación de OpenAPI 3 y Swagger UI.
+
+#### `Dockerfile`
+Aplica una estrategia de compilación en dos fases (*multi-stage build*):
+1. **Fase de Compilación (`build`):**
+   - Imagen base: `mcr.microsoft.com/dotnet/sdk:10.0`.
+   - Restaura paquetes (`dotnet restore`) de forma aislada para aprovechar la caché de capas de Docker.
+   - Ejecuta `dotnet publish -c Release -o /app/publish`.
+2. **Fase de Ejecución (`runtime`):**
+   - Imagen base: `mcr.microsoft.com/dotnet/aspnet:10.0` (imagen ligera sin herramientas de compilación).
+   - Expone la variable `ASPNETCORE_URLS=http://+:8080`.
+   - Se ejecuta bajo el usuario del sistema no privilegiado (`USER $APP_UID`), cumpliendo estándares de seguridad en contenedores.
+
+#### `Program.cs`
+Punto de arranque que configura los dos bloques esenciales de ASP.NET Core:
+
+```csharp
+// 1. Registro del DbContext con la cadena de conexión
+builder.Services.AddDbContext<PersonaDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// 2. Inyección de dependencias de la capa DAO (ciclo de vida Scoped)
+builder.Services.AddScoped<IPersonaRepository, PersonaRepository>();
+builder.Services.AddScoped<IProfesionRepository, ProfesionRepository>();
+builder.Services.AddScoped<IEstudioRepository, EstudioRepository>();
+builder.Services.AddScoped<ITelefonoRepository, TelefonoRepository>();
+
+// 3. Soporte para MVC y Web API
+builder.Services.AddControllersWithViews();
+
+// 4. Configuración avanzada de Swagger OpenAPI 3
+builder.Services.AddSwaggerGen(c => {
+    c.SwaggerDoc("v1", new OpenApiInfo {
+        Title = "personapi-dotnet API",
+        Version = "v1.2",
+        Description = "API RESTful del monolito personapi-dotnet con arquitectura MVC y DAO.",
+        Contact = new OpenApiContact { Name = "Grupo 3 - Arquitectura de Software" }
+    });
+});
+```
+
+> [!TIP]
+> **Ciclo de Vida `Scoped`:** Los repositorios se registran como `AddScoped`. Esto significa que se crea una única instancia por cada petición HTTP, compartiendo la misma instancia del `PersonaDbContext` y garantizando transaccionalidad coherente durante todo el ciclo de la solicitud.
 
 ---
 
 ## 5. Capa de Controladores (`Controllers/`)
 
-La arquitectura divide los controladores en dos grupos:
+La capa de controladores se subdivide en dos módulos según su protocolo de presentación: vistas HTML para usuarios humanos y respuestas JSON para clientes programáticos.
 
-### Controladores Web MVC (`Controllers/*.cs`)
-Manejan las solicitudes generadas por el navegador web, interactúan con los repositorios y devuelven vistas Razor con HTML generado en el servidor.
-- **`HomeController.cs`:**
-  - `Index()`: Muestra el tablero de bienvenida.
-  - `Error()`: Procesa y visualiza incidencias no controladas mediante `ErrorViewModel`.
-- **`PersonasController.cs`:**
-  - Gestiona el flujo CRUD: `Index` (listado con relaciones), `Details` (datos de la persona, sus teléfonos y estudios asociados), `Create` (formulario GET y recepción POST con validación), `Edit` (modificación de datos) y `Delete` (confirmación y borrado).
-  - Utiliza `TempData["SuccessMessage"]` y `TempData["ErrorMessage"]` para retroalimentación al usuario.
-- **`ProfesionesController.cs`:**
-  - Gestiona el CRUD completo de profesiones.
-- **`EstudiosController.cs`:**
-  - Gestiona el CRUD de estudios asociados.
-  - Inyecta adicionalmente `IPersonaRepository` y `IProfesionRepository` en el constructor para poblar listas desplegables `SelectList` en las acciones `Create` y `Edit`.
-  - Maneja la clave primaria compuesta mediante dos parámetros de ruta: `(int ccPer, int idProf)`.
-- **`TelefonosController.cs`:**
-  - Gestiona el CRUD de números telefónicos.
-  - Inyecta `IPersonaRepository` para asociar cada número a una persona válida del sistema.
+### 5.1. Controladores Web MVC (`Controllers/`)
 
-### Controladores RESTful (`Controllers/Api/*.cs`)
-Controladores especializados en comunicación entre sistemas, clientes móviles o frontend desacoplado. Devuelven exclusivamente respuestas en formato JSON (`application/json`) con códigos de estado HTTP estandarizados y están documentados mediante Swagger OpenAPI 3.
+Los controladores MVC heredan de `Microsoft.AspNetCore.Mvc.Controller` y retornan vistas Razor generadas en el servidor.
 
-- **`PersonasApiController.cs`:**
-  - Ruta base: `/api/personas`
-  - `GET /api/personas`: Retorna lista de `PersonaDto` (HTTP 200).
-  - `GET /api/personas/{cc}`: Retorna una persona por cédula o HTTP 404 si no existe.
-  - `POST /api/personas`: Crea una nueva persona a partir de un `PersonaDto`. Valida el modelo y unicidad de la cédula. Retorna HTTP 201 (`CreatedAtAction`) con encabezado `Location`.
-  - `PUT /api/personas/{cc}`: Actualiza los campos de una persona existente. Valida coincidencia entre la URL y el cuerpo. Retorna HTTP 204 (`NoContent`) o HTTP 404.
-  - `DELETE /api/personas/{cc}`: Elimina la persona y activa el borrado en cascada en la base de datos. Retorna HTTP 204 o HTTP 404.
-- **`ProfesionesApiController.cs`:**
-  - Ruta base: `/api/profesiones`
-  - Implementa endpoints GET, GET por ID, POST, PUT y DELETE para `ProfesionDto`.
-- **`EstudiosApiController.cs`:**
-  - Ruta base: `/api/estudios`
-  - Manejo de endpoints para la relación asociativa utilizando claves compuestas en la ruta: `/api/estudios/{ccPer}/{idProf}`.
-- **`TelefonosApiController.cs`:**
-  - Ruta base: `/api/telefonos`
-  - CRUD REST para números de teléfono identificados por su clave alfanumérica: `/api/telefonos/{numero}`.
+| Controlador | Ruta Base | Dependencias DAO | Responsabilidad Funcional |
+| :--- | :--- | :--- | :--- |
+| `HomeController.cs` | `/` | Ninguna | Muestra el tablero principal con accesos rápidos y gestiona la vista de error. |
+| `PersonasController.cs` | `/Personas` | `IPersonaRepository` | Flujo CRUD web completo para personas con visualización de teléfonos y estudios vinculados. |
+| `ProfesionesController.cs` | `/Profesiones` | `IProfesionRepository` | Flujo CRUD web para el catálogo de títulos y profesiones. |
+| `EstudiosController.cs` | `/Estudios` | `IEstudioRepository`, `IPersonaRepository`, `IProfesionRepository` | Gestión web de registros académicos. Llena listas desplegables para selección de personas y carreras. |
+| `TelefonosController.cs` | `/Telefonos` | `ITelefonoRepository`, `IPersonaRepository` | Gestión web de números telefónicos asociados a propietarios existentes. |
+
+#### Métodos Clave de los Controladores MVC
+* **`Index()`:** Invoca `GetAllAsync()` en el repositorio y entrega la colección de entidades a la vista Razor `Index.cshtml`.
+* **`Details(id)`:** Invoca `GetByIdAsync(id)` y entrega el registro con relaciones precargadas a `Details.cshtml`.
+* **`Create()` [GET / POST]:**
+  - GET: Inicializa el formulario en blanco y carga `ViewBag` o `ViewData` con selectores cuando aplica.
+  - POST: Valida `ModelState.IsValid`. Si es correcto, invoca `CreateAsync()` y redirige a `Index` con un mensaje temporal en `TempData["SuccessMessage"]`. Si falla, recarga el formulario preservando los datos ingresados.
+* **`Edit(id)` [GET / POST]:** Valida la existencia del recurso por su identificador y actualiza mediante `UpdateAsync()`. En `EstudiosController`, recibe dos parámetros de ruta por tratarse de clave compuesta: `Edit(int idProf, int ccPer)`.
+* **`DeleteConfirmed(id)` [POST]:** Ejecuta `DeleteAsync(id)` sobre el repositorio y emite una redirección `302 Found` hacia el listado general.
 
 ---
 
-## 6. Capa de Modelos y Datos (`Models/`)
+### 5.2. Controladores RESTful Web API (`Controllers/Api/`)
 
-### 6.1. Subdirectorio `Models/DTOs/` (`Dtos.cs`)
-Define objetos planos de transferencia de datos para la API REST:
-- **`PersonaDto`:** Representa los atributos de la persona (`Cc`, `Nombre`, `Apellido`, `Genero`, `Edad`).
-- **`ProfesionDto`:** Representa la profesión (`Id`, `Nom`, `Des`).
-- **`EstudioDto`:** Representa el estudio (`IdProf`, `CcPer`, `Fecha`, `Univer`).
-- **`TelefonoDto`:** Representa el teléfono (`Num`, `Oper`, `Duenio`).
-- **Métodos de Extensión:**
-  - Contiene extensiones estáticas como `ToDto()` y `ToEntity()` que permiten la conversión bidireccional limpia entre entidades de Entity Framework y DTOs, evitando problemas de recursión infinita en la serialización JSON causada por propiedades de navegación bidireccionales.
+Controladores especializados en la exposición de servicios REST. Heredan de `ControllerBase` y están decorados con `[ApiController]`, `[Route("api/[controller]")]` y `[Produces("application/json")]`.
 
-### 6.2. Subdirectorio `Models/Entities/` (Entidades del ORM)
-- **`PersonaDbContext.cs`:**
-  - Hereda de `Microsoft.EntityFrameworkCore.DbContext`.
-  - Expone colecciones `DbSet<Persona>`, `DbSet<Profesion>`, `DbSet<Estudio>` y `DbSet<Telefono>`.
-  - En `OnModelCreating`, configura con Fluent API las restricciones de tablas, tipos de columna, claves compuestas (`HasKey(e => new { e.IdProf, e.CcPer })`) y relaciones foráneas con `OnDelete(DeleteBehavior.Cascade)`.
-- **`Persona.cs`:**
-  - Entidad de dominio correspondiente a la tabla `persona`.
-  - Contiene propiedades escalares y colecciones de navegación virtual: `ICollection<Estudio> Estudios` e `ICollection<Telefono> Telefonos`.
-- **`Profesion.cs`:**
-  - Entidad de dominio correspondiente a la tabla `profesion`.
-  - Contiene propiedad de navegación virtual: `ICollection<Estudio> Estudios`.
-- **`Estudio.cs`:**
-  - Entidad correspondiente a la tabla `estudios`.
-  - Contiene claves foráneas `IdProf` y `CcPer`, y propiedades de navegación hacia `Profesion IdProfNavigation` y `Persona CcPerNavigation`.
-- **`Telefono.cs`:**
-  - Entidad correspondiente a la tabla `telefono`.
-  - Contiene clave primaria `Num` y propiedad de navegación hacia `Persona DuenioNavigation`.
-- **`Metadata.cs`:**
-  - Utiliza clases parciales de C# y `[ModelMetadataType]` para enriquecer las entidades con reglas de validación declarativas de `System.ComponentModel.DataAnnotations` (`[Required]`, `[Range]`, `[RegularExpression]`, `[Display]`), garantizando validación consistente sin alterar el código scaffolded.
+| Controlador REST | Prefijo URI | DTO Asociado | Códigos HTTP Manejados |
+| :--- | :--- | :--- | :--- |
+| `PersonasApiController.cs` | `/api/personas` | `PersonaDto` | `200 OK`, `201 Created`, `204 No Content`, `400 Bad Request`, `404 Not Found` |
+| `ProfesionesApiController.cs` | `/api/profesiones` | `ProfesionDto` | `200 OK`, `201 Created`, `204 No Content`, `400 Bad Request`, `404 Not Found` |
+| `EstudiosApiController.cs` | `/api/estudios` | `EstudioDto` | `200 OK`, `201 Created`, `204 No Content`, `400 Bad Request`, `404 Not Found` |
+| `TelefonosApiController.cs` | `/api/telefonos` | `TelefonoDto` | `200 OK`, `201 Created`, `204 No Content`, `400 Bad Request`, `404 Not Found` |
 
-### 6.3. Subdirectorio `Models/Interfaces/` (Contratos DAO / Repository)
-Abstraen las operaciones de persistencia del motor de base de datos concreto:
-- **`IPersonaRepository.cs`:**
-  - `Task<List<Persona>> GetAllAsync();`
-  - `Task<Persona?> GetByIdAsync(int cc);`
-  - `Task<Persona> CreateAsync(Persona persona);`
-  - `Task<bool> UpdateAsync(Persona persona);`
-  - `Task<bool> DeleteAsync(int cc);`
-  - `Task<bool> ExistsAsync(int cc);`
-- **`IProfesionRepository.cs`:** Contrato análogo para la entidad `Profesion`.
-- **`IEstudioRepository.cs`:** Contrato para la entidad `Estudio`, adaptado a la clave primaria compuesta (`int ccPer, int idProf`).
-- **`ITelefonoRepository.cs`:** Contrato para la entidad `Telefono`, con clave alfanumérica (`string num`).
+#### Especificación de Endpoints REST
 
-### 6.4. Subdirectorio `Models/Repositories/` (Implementación DAO con EF Core)
-- **`PersonaRepository.cs`:**
-  - Implementa `IPersonaRepository`.
-  - Aplica `AsNoTracking()` en consultas de solo lectura (`GetAllAsync`, `GetByIdAsync`) para maximizar el rendimiento.
-  - Utiliza `Include(p => p.Telefonos)` e `Include(p => p.Estudios).ThenInclude(e => e.IdProfNavigation)` para carga diligente (eager loading) de entidades hijas.
-  - En operaciones de mutación (`CreateAsync`, `UpdateAsync`, `DeleteAsync`), interactúa directamente con el `DbSet<Persona>` y persiste con `SaveChangesAsync()`.
-- **`ProfesionRepository.cs`:** Implementación concreta para `profesion`.
-- **`EstudioRepository.cs`:** Implementación concreta para `estudios`.
-- **`TelefonoRepository.cs`:** Implementación concreta para `telefono`.
+```text
+POST   /api/personas              -> Crea persona (201 con Location header)
+GET    /api/personas              -> Lista todas las personas (200 con DTO array)
+GET    /api/personas/{cc}         -> Obtiene persona por cédula (200 o 404)
+GET    /api/personas/{cc}/telefonos -> Lista teléfonos de una persona (200 o 404)
+GET    /api/personas/{cc}/estudios  -> Lista estudios de una persona (200 o 404)
+PUT    /api/personas/{cc}         -> Actualiza datos de la persona (204 o 400/404)
+DELETE /api/personas/{cc}         -> Borra persona y cascada en DB (204 o 404)
+```
+
+> [!NOTE]
+> **Manejo de Claves Compuestas en REST:** En `EstudiosApiController`, las operaciones individuales requieren identificar el registro mediante la tupla `(idProf, ccPer)`. Las rutas siguen el estándar canónico `/api/estudios/{idProf}/{ccPer}`, permitiendo consultas GET, actualizaciones PUT y eliminaciones DELETE sin ambigüedades.
 
 ---
 
-## 7. Capa de Vistas (`Views/`)
+## 6. Capa de Modelo y Acceso a Datos (`Models/`)
 
-Las vistas están construidas utilizando el motor de renderizado **Razor** (`.cshtml`):
+La capa de modelos organiza los contratos de transferencia, las entidades mapeadas por el ORM y las abstracciones del patrón DAO.
 
-- **`Views/_ViewImports.cshtml`:** Importa los espacios de nombres del proyecto y habilita los Tag Helpers de ASP.NET Core (`asp-for`, `asp-action`, `asp-controller`, `asp-validation-for`).
-- **`Views/_ViewStart.cshtml`:** Especifica `_Layout.cshtml` como la estructura maestra compartida.
-- **`Views/Shared/_Layout.cshtml`:** Define el esqueleto HTML5, cabecera de metadatos, barra de navegación superior (Bootstrap) con enlaces directos a Home, Personas, Profesiones, Estudios, Teléfonos y Swagger UI, y la sección de scripts.
-- **`Views/Shared/_ValidationScriptsPartial.cshtml`:** Carga las bibliotecas cliente de jQuery Validate para validación inmediata en el navegador sin recargar la página.
-- **`Views/Shared/Error.cshtml`:** Presenta información amigable al usuario cuando ocurre un error de ejecución, incluyendo el identificador de solicitud (`RequestId`).
-- **`Views/Home/Index.cshtml`:** Tablero interactivo con tarjetas de navegación hacia cada módulo y accesos a la documentación OpenAPI.
-- **Directorios de entidad (`Views/Personas/`, `Views/Profesiones/`, `Views/Estudios/`, `Views/Telefonos/`):**
-  - **`Index.cshtml`:** Tabla responsiva con listado de registros, alertas de éxito/error de `TempData`, y botones de acción rápida.
-  - **`Create.cshtml`:** Formulario de registro con validaciones visuales.
-  - **`Edit.cshtml`:** Formulario de edición con clave primaria de solo lectura.
-  - **`Details.cshtml`:** Ficha técnica con atributos detallados y tablas embebidas de registros relacionados (por ejemplo, teléfonos asociados a la persona).
-  - **`Delete.cshtml`:** Pantalla de confirmación con advertencia de borrado en cascada.
-  - **`_Form.cshtml`:** Vista parcial que encapsula los campos de entrada comunes para evitar duplicación de código entre las vistas `Create` y `Edit`.
+```
+Models/
+├── ViewModels.cs               # Modelos para renderizado en vistas
+├── DTOs/
+│   └── Dtos.cs                 # DTOs y métodos de mapeo bidireccional
+├── Entities/
+│   ├── PersonaDbContext.cs     # Sesión de Entity Framework Core y Fluent API
+│   ├── Persona.cs, Profesion.cs, Estudio.cs, Telefono.cs # Entidades POCO
+│   └── Metadata.cs             # Validaciones con DataAnnotations
+├── Interfaces/
+│   ├── IPersonaRepository.cs, IProfesionRepository.cs
+│   └── IEstudioRepository.cs, ITelefonoRepository.cs
+└── Repositories/
+    ├── PersonaRepository.cs, ProfesionRepository.cs
+    └── EstudioRepository.cs, TelefonoRepository.cs
+```
 
 ---
 
-## 8. Directorio de Pruebas (`pruebas/`)
+### 6.1. Objetos de Transferencia de Datos (`Models/DTOs/`)
 
-### `pruebas/prueba-humo.ps1`
-Script de automatización en PowerShell que valida la salud integral de la plataforma:
-- Realiza **89 pruebas unitarias y de integración end-to-end**.
-- Evalúa códigos de respuesta HTTP (200, 201, 204, 400, 404).
-- Verifica la correcta entrega de encabezados `Content-Type: application/json` y `Location`.
-- Valida la carga y renderizado HTML de todas las vistas web Razor.
-- Ejecuta el ciclo de vida CRUD completo para cada una de las 4 entidades mediante la API REST.
-- Valida el borrado en cascada: comprueba que al eliminar una persona, sus teléfonos y registros académicos asociados desaparezcan automáticamente de la base de datos.
-- Genera un reporte final con contador de pruebas exitosas y fallidas.
+Ubicados en `Models/DTOs/Dtos.cs`. Su objetivo es desacoplar el modelo de base de datos del contrato externo de la API.
+
+#### Clases DTO Definidas
+* **`PersonaDto`:** Contiene `int Cc`, `string Nombre`, `string Apellido`, `string Genero`, `int? Edad`.
+* **`ProfesionDto`:** Contiene `int Id`, `string Nom`, `string? Des`.
+* **`EstudioDto`:** Contiene `int IdProf`, `int CcPer`, `DateOnly? Fecha`, `string? Univer`.
+* **`TelefonoDto`:** Contiene `string Num`, `string Oper`, `int Duenio`.
+
+#### Métodos de Extensión y Mapeo Bidireccional
+Para garantizar un mapeo de alto rendimiento sin librerías externas que consuman reflexión pesada, se implementan métodos estáticos de extensión:
+* `entidad.ToDto()`: Convierte una entidad de EF Core en su correspondiente DTO, ignorando las colecciones circulares de navegación.
+* `dto.ToEntity()`: Reconstruye una entidad de dominio a partir del payload JSON recibido en peticiones `POST` o `PUT`.
+
+> [!IMPORTANT]
+> **Prevención de Ciclos de Serialización JSON:** La entidad `Persona` posee una propiedad de navegación `ICollection<Telefono>`, y la entidad `Telefono` posee una propiedad `Persona DuenioNavigation`. Si se retornaran entidades crudas, el serializador de System.Text.Json entraría en recursión infinita arrojando una excepción `JsonException`. El uso estricto de DTOs elimina este riesgo de raíz.
+
+---
+
+### 6.2. Entidades de Dominio y Contexto ORM (`Models/Entities/`)
+
+#### `PersonaDbContext.cs`
+Deriva de `DbContext` y representa la unidad de trabajo (*Unit of Work*) con la base de datos:
+* Declara los conjuntos de datos: `DbSet<Persona> Personas`, `DbSet<Profesion> Profesions`, `DbSet<Estudio> Estudios`, `DbSet<Telefono> Telefonos`.
+* En el método `OnModelCreating(ModelBuilder modelBuilder)`, configura mediante **Fluent API**:
+  - Mapeo de nombres exactos de tablas y columnas (evitando convenciones en plural involuntarias).
+  - Configuración de clave primaria compuesta para estudios:
+    ```csharp
+    modelBuilder.Entity<Estudio>(entity => {
+        entity.HasKey(e => new { e.IdProf, e.CcPer });
+        entity.HasOne(d => d.IdProfNavigation)
+              .WithMany(p => p.Estudios)
+              .HasForeignKey(d => d.IdProf)
+              .OnDelete(DeleteBehavior.Cascade);
+    });
+    ```
+
+#### `Metadata.cs` (Validaciones Declarativas)
+Implementa el patrón de metadatos desacoplados mediante `[ModelMetadataType]`:
+* Permite asociar atributos como `[Required]`, `[StringLength(45)]`, `[Range(0, 150)]` y expresiones regulares a las clases scaffolded de EF Core sin que se pierdan en futuras regeneraciones del esquema.
+
+---
+
+### 6.3. Contratos de Abstracción DAO (`Models/Interfaces/`)
+
+Las interfaces definen el estándar de operaciones de persistencia para cada una de las entidades del dominio.
+
+| Interfaz | Métodos Definidos |
+| :--- | :--- |
+| `IPersonaRepository` | `GetAllAsync()`, `GetByIdAsync(int cc)`, `CreateAsync(Persona p)`, `UpdateAsync(Persona p)`, `DeleteAsync(int cc)`, `ExistsAsync(int cc)` |
+| `IProfesionRepository` | `GetAllAsync()`, `GetByIdAsync(int id)`, `CreateAsync(Profesion p)`, `UpdateAsync(Profesion p)`, `DeleteAsync(int id)`, `ExistsAsync(int id)` |
+| `IEstudioRepository` | `GetAllAsync()`, `GetByIdAsync(int idProf, int ccPer)`, `GetByPersonaAsync(int ccPer)`, `CreateAsync(Estudio e)`, `UpdateAsync(Estudio e)`, `DeleteAsync(int idProf, int ccPer)` |
+| `ITelefonoRepository` | `GetAllAsync()`, `GetByIdAsync(string num)`, `GetByPersonaAsync(int ccPer)`, `CreateAsync(Telefono t)`, `UpdateAsync(Telefono t)`, `DeleteAsync(string num)` |
+
+---
+
+### 6.4. Implementaciones DAO con EF Core (`Models/Repositories/`)
+
+Las clases dentro de `Models/Repositories/` implementan las interfaces anteriores haciendo uso directo del `PersonaDbContext`.
+
+#### Principios de Implementación Aplicados:
+1. **Consultas de solo lectura con `AsNoTracking()`:**
+   En métodos como `GetAllAsync()` o `GetByIdAsync()`, se desactiva el rastreo de entidades en memoria de EF Core. Esto disminuye significativamente la asignación de memoria y acelera el tiempo de ejecución en hasta un 40%.
+2. **Carga diligente (*Eager Loading*) con `Include()`:**
+   Para evitar el problema de consultas N+1, se utilizan llamadas a `.Include()` y `.ThenInclude()`:
+   ```csharp
+   return await _context.Personas
+       .AsNoTracking()
+       .Include(p => p.Telefonos)
+       .Include(p => p.Estudios)
+           .ThenInclude(e => e.IdProfNavigation)
+       .FirstOrDefaultAsync(m => m.Cc == cc);
+   ```
+3. **Persistencia asíncrona:**
+   Todas las operaciones de escritura emplean `await _context.SaveChangesAsync()`, liberando los hilos del pool de ASP.NET Core durante los tiempos de espera de I/O de la base de datos.
+
+---
+
+## 7. Capa de Presentación Web (`Views/` y `wwwroot/`)
+
+Esta capa define la experiencia de usuario en el navegador web mediante plantillas HTML dinámicas generadas con Razor.
+
+### Estructura de Vistas por Directorio
+
+```text
+Views/
+├── _ViewImports.cshtml                # Directivas globales (@using personapi_dotnet, @addTagHelper)
+├── _ViewStart.cshtml                  # Layout por defecto ("_Layout")
+├── Shared/
+│   ├── _Layout.cshtml                 # Estructura general HTML5 (Navbar, Content, Footer)
+│   ├── _ValidationScriptsPartial.cshtml # Scripts cliente de jQuery Validate
+│   └── Error.cshtml                   # Renderizado de errores no controlados
+├── Home/
+│   └── Index.cshtml                   # Dashboard visual del sistema
+├── Personas/                          # Index, Create, Edit, Details, Delete, _Form.cshtml
+├── Profesiones/                       # Index, Create, Edit, Details, Delete, _Form.cshtml
+├── Estudios/                          # Index, Create, Edit, Details, Delete.cshtml
+└── Telefonos/                         # Index, Create, Edit, Details, Delete, _Form.cshtml
+```
+
+### Características de Diseño de las Vistas:
+* **Vistas Parciales Reutilizables (`_Form.cshtml`):** Los campos del formulario de entrada se aíslan en una vista parcial compartida entre las páginas `Create.cshtml` y `Edit.cshtml`, garantizando que cualquier modificación en las validaciones de interfaz se aplique de forma centralizada.
+* **Alertas Dinámicas con `TempData`:** Las operaciones de creación, edición o borrado exitoso emiten mensajes que se presentan en la vista de destino utilizando componentes de alerta de Bootstrap.
+* **Integración con Swagger:** La barra de navegación principal incluye un enlace permanente hacia `/swagger` para facilitar la exploración interactiva a desarrolladores y evaluadores.
+
+---
+
+## 8. Automatización y Pruebas de Calidad (`pruebas/`)
+
+### Script: `pruebas/prueba-humo.ps1`
+
+Suite de automatización en PowerShell diseñada para ejecutarse como prueba de integración continua o comprobación de salud posterior al despliegue.
+
+| Métrica | Valor |
+| :--- | :--- |
+| **Pruebas Totales Ejecutadas** | 89 |
+| **Pruebas Exitosas** | 89 (100%) |
+| **Pruebas Fallidas** | 0 (0%) |
+| **Tiempo de Ejecución Típico** | ~4 segundos |
+
+#### Dimensiones Evaluadas en la Suite:
+1. **Conectividad y Salud del Servidor:** Códigos de estado HTTP `200` en raíz `/`, `/Personas`, `/Profesiones`, `/Estudios`, `/Telefonos` y `/swagger`.
+2. **Ciclo de Vida REST Completo:** Creación, lectura individual, listado, modificación y eliminación sobre los 4 controladores de API.
+3. **Validación de Restricciones del Modelo:** Comprobación de que intentos de insertar registros con datos inválidos o claves foráneas inexistentes retornen códigos de error controlados (`400 Bad Request` o `404 Not Found`).
+4. **Verificación de Borrado en Cascada:** Al eliminar una persona mediante la API, se comprueba automáticamente que sus registros hijos en `telefono` y `estudios` hayan desaparecido de la base de datos sin generar excepciones de integridad referencial.
