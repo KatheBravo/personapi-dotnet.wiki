@@ -8,9 +8,9 @@ El proyecto está diseñado bajo un enfoque de **cero dependencias en el host**:
 
 ```yaml
 services:
-  sqlserver:      # Microsoft SQL Server 2025 Express con healthcheck activo
-  db-init:        # Contenedor efímero que ejecuta DDL.sql y DML.sql mediante sqlcmd
-  app:            # Aplicación web monolítica ASP.NET Core 10 LTS
+ sqlserver: # Microsoft SQL Server 2025 Express con healthcheck activo
+ db-init: # Contenedor efímero que ejecuta DDL.sql y DML.sql mediante sqlcmd
+ app: # Aplicación web monolítica ASP.NET Core 10 LTS
 ```
 
 ### 1. `sqlserver`
@@ -45,10 +45,10 @@ docker compose ps
 
 Salida esperada:
 ```text
-NAME                  STATUS                    PORTS
-personapi-app         Up                        0.0.0.0:8080->8080/tcp
-personapi-db-init     Exited (0)                
-personapi-sqlserver   Up (healthy)              0.0.0.0:1433->1433/tcp
+NAME STATUS PORTS
+personapi-app Up 0.0.0.0:8080->8080/tcp
+personapi-db-init Exited (0) 
+personapi-sqlserver Up (healthy) 0.0.0.0:1433->1433/tcp
 ```
 
 ### Inspeccionar Registros de la Base de Datos

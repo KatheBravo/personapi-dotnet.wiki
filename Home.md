@@ -4,7 +4,7 @@ Bienvenido a la documentación oficial y centralizada de **personapi-dotnet**, i
 
 ---
 
-## 🚀 Inicio Rápido con Docker
+## Inicio Rápido con Docker
 
 No se requiere instalar SDKs ni motores de base de datos en la máquina local. Con Docker Desktop activo:
 
@@ -23,7 +23,7 @@ docker compose up -d --build
 
 ---
 
-## 📚 Estructura de la Documentación
+## Estructura de la Documentación
 
 Esta wiki está organizada en las siguientes secciones especializadas:
 
@@ -36,7 +36,7 @@ Esta wiki está organizada en las siguientes secciones especializadas:
 
 ---
 
-## 🛠️ Stack Tecnológico
+## Stack Tecnológico
 
 | Componente | Tecnología | Motivo de Selección |
 |---|---|---|

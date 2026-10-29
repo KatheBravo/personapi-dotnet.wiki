@@ -35,8 +35,8 @@ La interfaz de Swagger ha sido configurada con mejoras para sustentación y desa
 #### Ejemplo con cURL:
 ```bash
 curl -X POST http://localhost:8080/api/personas \
-  -H "Content-Type: application/json" \
-  -d '{"cc": 1099887766, "nombre": "Laura", "apellido": "Gómez", "genero": "F", "edad": 28}'
+ -H "Content-Type: application/json" \
+ -d '{"cc": 1099887766, "nombre": "Laura", "apellido": "Gómez", "genero": "F", "edad": 28}'
 ```
 
 ---
