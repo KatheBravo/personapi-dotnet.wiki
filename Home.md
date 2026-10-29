@@ -4,6 +4,13 @@ Bienvenido a la documentación oficial y centralizada de **personapi-dotnet**, i
 
 ---
 
+## Integrantes del Proyecto (Grupo 3)
+* **Katherine Sofía Bravo Herrera**
+* **Daniel Avila Medina**
+* **Juan Sebastián Alvarez**
+
+---
+
 ## Inicio Rápido con Docker
 
 No se requiere instalar SDKs ni motores de base de datos en la máquina local. Con Docker Desktop activo:
@@ -28,11 +35,13 @@ docker compose up -d --build
 Esta wiki está organizada en las siguientes secciones especializadas:
 
 1. **[Arquitectura C4](Arquitectura-C4):** Desglose en 4 niveles (Contexto, Contenedores, Componentes y Código) más el diagrama de despliegue, con diagramas PNG en alta resolución.
-2. **[Modelo de Datos (ER)](Modelo-de-Datos):** Diagrama relacional de las tablas `persona`, `profesion`, `estudios` y `telefono`, análisis de restricciones de integridad y equivalencias MySQL vs SQL Server.
-3. **[Guía de Despliegue con Docker](Guia-de-Despliegue-Docker):** Configuración de `docker-compose.yml`, healthchecks de base de datos, inicialización con `db-init` y comandos operativos.
-4. **[API REST y Swagger](API-REST-y-Swagger):** Documentación interactiva OpenAPI 3, catálogo de endpoints, tablas de códigos HTTP y ejemplos de peticiones `curl`.
-5. **[Pruebas de Calidad](Pruebas-de-Calidad):** Suite automatizada de 89 pruebas de humo (`prueba-humo.ps1`) para API y vistas.
-6. **[Informe del Laboratorio](Informe-del-Laboratorio):** Documento formal académico (Portada, Marco conceptual, Diseño, Procedimiento, Conclusiones y Referencias).
+2. **[Diagramas de Secuencia CRUD](Diagramas-de-Secuencia-CRUD):** Modelado temporal UML detallado de las operaciones de Creación (CREATE), Lectura (READ), Actualización (UPDATE) y Eliminación (DELETE con borrado en cascada), con diagramas PNG de alta resolución.
+3. **[Documentación Técnica del Código](Documentacion-Tecnica-del-Codigo):** Análisis exhaustivo de cada carpeta, módulo y archivo del proyecto (Controllers, Api, Models, Repositories, Interfaces, Entities, DTOs, Views, Dockerfile y Program.cs).
+4. **[Modelo de Datos (ER)](Modelo-de-Datos):** Diagrama relacional de las tablas `persona`, `profesion`, `estudios` y `telefono`, análisis de restricciones de integridad y equivalencias MySQL vs SQL Server.
+5. **[Guía de Despliegue con Docker](Guia-de-Despliegue-Docker):** Configuración de `docker-compose.yml`, healthchecks de base de datos, inicialización con `db-init` y comandos operativos.
+6. **[API REST y Swagger](API-REST-y-Swagger):** Documentación interactiva OpenAPI 3, catálogo de endpoints, tablas de códigos HTTP y ejemplos de peticiones `curl`.
+7. **[Pruebas de Calidad](Pruebas-de-Calidad):** Suite automatizada de 89 pruebas de humo (`prueba-humo.ps1`) para API y vistas.
+8. **[Informe del Laboratorio](Informe-del-Laboratorio):** Documento formal académico (Portada, Marco conceptual, Diseño, Procedimiento, Conclusiones y Referencias).
 
 ---
 

@@ -2,6 +2,8 @@
 
 * **[Inicio (Home)](Home)**
 * **[Arquitectura C4](Arquitectura-C4)**
+* **[Diagramas de Secuencia CRUD](Diagramas-de-Secuencia-CRUD)**
+* **[Documentación Técnica del Código](Documentacion-Tecnica-del-Codigo)**
 * **[Modelo de Datos (ER)](Modelo-de-Datos)**
 * **[Despliegue con Docker](Guia-de-Despliegue-Docker)**
 * **[API REST y Swagger](API-REST-y-Swagger)**
@@ -17,4 +19,4 @@
   * Juan Sebastián Alvarez
 * **Stack:** .NET 10 LTS · SQL Server 2025 · Docker
 * **Repositorio:** [personapi-dotnet](https://github.com/KatheBravo/personapi-dotnet)
-* **TAG:** [`v1.1`](https://github.com/KatheBravo/personapi-dotnet/tree/v1.1)
+* **TAG:** [`v1.2`](https://github.com/KatheBravo/personapi-dotnet/tree/v1.2)
