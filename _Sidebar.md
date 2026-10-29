@@ -11,8 +11,10 @@
 ---
 
 ### Proyecto
-* **Autor:** Katherine Sofía Bravo Herrera
-* **Grupo:** 3
+* **Integrantes (Grupo 3):**
+  * Katherine Sofía Bravo Herrera
+  * Daniel Avila Medina
+  * Juan Sebastián Alvarez
 * **Stack:** .NET 10 LTS · SQL Server 2025 · Docker
 * **Repositorio:** [personapi-dotnet](https://github.com/KatheBravo/personapi-dotnet)
-* **TAG:** [`v1.0`](https://github.com/KatheBravo/personapi-dotnet/tree/v1.0)
+* **TAG:** [`v1.1`](https://github.com/KatheBravo/personapi-dotnet/tree/v1.1)
